@@ -4,6 +4,7 @@ Ordem: Europe PMC (XML JATS + suplementos) -> Unpaywall (PDF aberto) -> fetchpdf
 """
 from __future__ import annotations
 
+import csv
 import io
 import os
 import shutil
@@ -107,9 +108,33 @@ def fetch_paper(doi: str, data_dir: Path, email: str = "", pmcid: str = "", use_
     man = Manifest(pdir, doi)
     if man.stage_status("fetch") == "ok" and not force:
         return man
+    # PDF ou XML colocado à mão na pasta vale como coleta feita
+    for name, role in (("fulltext.xml", "fulltext_xml"), ("paper.pdf", "pdf")):
+        if (pdir / name).is_file() and man.stage_status("fetch") != "ok":
+            man.add_file(name, role, "manual")
+            man.set_stage("fetch", "ok", manual=True)
+            man.data["stages"].pop("parse", None)
+            man.save()
+            return man
     ok = fetch_europepmc(doi, pdir, man, pmcid) or fetch_unpaywall(doi, pdir, man, email)
     if not ok and use_fetchpdf:
         ok = fetch_with_fetchpdf(doi, pdir, man)
     man.set_stage("fetch", "ok" if ok else "no_open_access_copy")
     man.save()
     return man
+
+
+def write_manual_queue(data_dir: Path) -> Path:
+    """Lista os artigos sem cópia aberta e a pasta onde salvar o paper.pdf."""
+    rows = []
+    for p in sorted((Path(data_dir) / "papers").glob("*/manifest.json")):
+        man = Manifest(p.parent)
+        if man.stage_status("fetch") == "no_open_access_copy":
+            rows.append((man.doi, f"https://doi.org/{man.doi}", str(p.parent / "paper.pdf")))
+    out = Path(data_dir) / "manual_queue.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["doi", "link", "salvar_como"])
+        w.writerows(rows)
+    return out

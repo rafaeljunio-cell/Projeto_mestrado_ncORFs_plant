@@ -5,6 +5,7 @@ viram CSV em parsed/tables/ e também entram no texto.
 """
 from __future__ import annotations
 
+import csv
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -91,7 +92,8 @@ def pdf_to_markdown(path: Path, engine: str = "pymupdf") -> str:
         return DocumentConverter().convert(str(path)).document.export_to_markdown()
     import pymupdf4llm
 
-    return pymupdf4llm.to_markdown(str(path))
+    pages = pymupdf4llm.to_markdown(str(path), page_chunks=True)
+    return "\n\n".join(f"[PAGE {i}]\n{p['text']}" for i, p in enumerate(pages, 1))
 
 
 def table_to_text(path: Path, out_dir: Path, max_rows: int = 2000) -> str:
@@ -112,6 +114,24 @@ def table_to_text(path: Path, out_dir: Path, max_rows: int = 2000) -> str:
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{path.stem}__{sheet}")
         df.to_csv(out_dir / f"{safe}.csv", index=False)
         parts.append(f"[TABLE {path.name} / {sheet}]\n" + df.head(max_rows).to_csv(sep="\t", index=False))
+    return "\n".join(parts)
+
+
+def docx_to_text(path: Path, out_dir: Path) -> str:
+    """Parágrafos e tabelas de um .docx; as tabelas também viram CSV."""
+    from docx import Document
+
+    doc = Document(str(path))
+    parts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+    for n, table in enumerate(doc.tables, 1):
+        rows = [[_ws(c.text) for c in r.cells] for r in table.rows]
+        if not rows:
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{path.stem}__table{n}")
+        with open(out_dir / f"{safe}.csv", "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerows(rows)
+        parts.append(f"[TABLE {path.name} / {n}]\n" + "\n".join("\t".join(r) for r in rows))
     return "\n".join(parts)
 
 
@@ -138,22 +158,28 @@ def parse_paper(pdir: Path, engine: str = "pymupdf", force: bool = False) -> Man
         man.add_file("parsed/fulltext.md", "parsed", source)
     supp_dir = pdir / "supplementary"
     n_supp = 0
+    skipped: list[str] = []
     if supp_dir.exists():
         for f in sorted(p for p in supp_dir.rglob("*") if p.is_file()):
             txt = ""
             try:
                 if f.suffix.lower() in TABLE_EXT:
                     txt = table_to_text(f, parsed / "tables")
+                elif f.suffix.lower() == ".docx":
+                    txt = docx_to_text(f, parsed / "tables")
+                elif f.suffix.lower() == ".doc":
+                    skipped.append(f.name)  # formato antigo: salvar como .docx
                 elif f.suffix.lower() in PDF_EXT:
                     txt = pdf_to_markdown(f, engine)
             except Exception:
                 txt = ""
+                skipped.append(f.name)
             if txt:
                 n_supp += 1
                 out = parsed / f"supp_{n_supp:02d}_{re.sub(r'[^A-Za-z0-9._-]+', '_', f.stem)}.md"
                 out.write_text(f"[SUPPLEMENT FILE: {f.name}]\n{txt}", encoding="utf-8")
                 man.add_file(str(out.relative_to(pdir)), "parsed", "supplement")
     status = "ok" if main_text else "no_text"
-    man.set_stage("parse", status, main_source=source, supplements_parsed=n_supp)
+    man.set_stage("parse", status, main_source=source, supplements_parsed=n_supp, supplements_skipped=skipped)
     man.save()
     return man

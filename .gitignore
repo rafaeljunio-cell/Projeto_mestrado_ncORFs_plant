@@ -6,5 +6,6 @@ __pycache__/
 
 # Dados pesados e material com direitos autorais ficam fora do Git (use o Drive)
 data/papers/
+data/ref/
 data/gold/*
 !data/gold/.gitkeep

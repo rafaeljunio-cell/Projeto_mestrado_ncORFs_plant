@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import discover, evaluate, export, extract, fetch, parse, validate
+from . import discover, evaluate, export, extract, fetch, parse, reference, validate
 from .config import ROOT, load_questions, load_search_plan, load_settings
 from .manifest import Manifest
 from .ollama import OllamaClient
@@ -54,6 +54,7 @@ def cmd_fetch(args, s):
         man = fetch.fetch_paper(doi, s["data_dir"], s["contact_email"], rows.get(doi, {}).get("pmcid", ""),
                                 s["fetch"]["use_fetchpdf"], args.force)
         print(f"{doi}: {man.stage_status('fetch')}")
+    print(f"Fila para download manual: {fetch.write_manual_queue(s['data_dir'])}")
 
 
 def cmd_parse(args, s):
@@ -75,8 +76,12 @@ def cmd_extract(args, s):
 
 
 def cmd_validate(args, s):
+    mirbase = reference.load_mirbase(s["data_dir"] / "ref" / "hairpin.fa")
+    if not mirbase:
+        print("Aviso: sem data/ref/hairpin.fa, o miRBase não será conferido.")
     for doi in _dois(args, s["data_dir"]):
-        m = validate.validate_paper(paper_dir(s["data_dir"], doi))
+        m = validate.validate_paper(paper_dir(s["data_dir"], doi),
+                                    lambda n: reference.species_exists(n, s["contact_email"]), mirbase)
         print(f"{doi}: {m.stage_status('validate')}")
 
 

@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from . import __version__
+from .locate import locate
 from .manifest import Manifest, now
 from .rules import norm_name, sequences_from_tables
 
@@ -135,14 +136,14 @@ def ask_field(client, rules_text: str, field: dict, chunks: list[str], full_text
         status = "ok" if ok else "evidence_not_found"
         if field["id"] == "peptide_sequence_aa" and not value_in_text(value, full_text):
             status = "value_not_in_text"
-    return {"value": value, "evidence": ev, "confidence": ans.get("confidence"), "status": status}
+    return {"value": value, "evidence": ev, "locations": locate(ev, full_text), "confidence": ans.get("confidence"), "status": status}
 
 
 # ---------- artigo inteiro ----------
 def read_parsed_text(pdir: Path) -> str:
     parts = []
     for p in sorted((pdir / "parsed").glob("*.md")):
-        parts.append(p.read_text(encoding="utf-8"))
+        parts.append(f"[FILE: {p.name}]\n" + p.read_text(encoding="utf-8"))
     return "\n\n".join(parts)
 
 

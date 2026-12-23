@@ -93,6 +93,13 @@ Tudo está em `config/questions.yml`: um campo por pergunta, com tipo, valores p
 (usadas para escolher os trechos do artigo) e instrução. Para incluir um campo novo, basta
 acrescentar um bloco; o código não muda. Se mudar o esquema, aumente `schema_version`.
 
+## Artigos pagos, miRBase e exportação
+
+- **PDF manual:** o `fetch` gera `data/manual_queue.csv`. Salve o PDF obtido pela biblioteca no caminho indicado (`paper.pdf`) e rode `ncorf run --doi ...`.
+- **miRBase:** baixe o `hairpin.fa` em mirbase.org e salve em `data/ref/hairpin.fa`.
+- **JSON:** `peptides.json` traz um registro por artigo, com evidência, local e confiança. Valores sem evidência confirmada ficam em `unverified_value`, fora do CSV.
+- **Suplementos `.doc` antigos:** salve como `.docx`; os ignorados aparecem em `supplements_skipped` no manifest.
+
 ## Avaliação
 
 `ncorf evaluate --gold planilha.xlsx` compara com a planilha de miPEPs validados (colunas
