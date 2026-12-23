@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ncorf-pipeline"
+version = "0.1.0"
+description = "Pipeline de metadados automatizado para ncORFs (miPEPs, sORFs, lncPEPs) em plantas e fungos"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "pyyaml>=6",
+  "requests>=2.31",
+  "pandas>=2",
+  "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+# Leitura de PDF: instale um dos dois (ou ambos)
+docling = ["docling"]
+pymupdf = ["pymupdf4llm"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+ncorf = "ncorf_pipeline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

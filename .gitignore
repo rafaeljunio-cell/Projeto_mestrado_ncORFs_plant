@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.venv/
+.env
+.pytest_cache/
+
+# Dados pesados e material com direitos autorais ficam fora do Git (use o Drive)
+data/papers/
+data/gold/*
+!data/gold/.gitkeep
