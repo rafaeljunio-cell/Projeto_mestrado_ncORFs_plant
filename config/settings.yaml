@@ -1,0 +1,23 @@
+schema_version: "0.1.0"
+
+# Pasta de dados. Pode ser uma pasta sincronizada com o Google Drive.
+# A variável de ambiente DATA_DIR tem prioridade sobre este valor.
+data_dir: data
+
+llm:
+  host: http://localhost:11434
+  model: llama3.1:8b      # troque por qualquer modelo do Ollama
+  temperature: 0
+  num_ctx: 8192           # contexto; aumente se o computador aguentar
+  timeout_s: 900
+
+retrieval:
+  chunk_chars: 1500       # tamanho aproximado de cada trecho do artigo
+  top_k: 6                # trechos enviados ao modelo por pergunta
+
+fetch:
+  open_access_only: true  # o pipeline só baixa o que é legalmente aberto
+  use_fetchpdf: false     # opcional; leia o aviso no README antes de ligar
+
+parse:
+  pdf_engine: pymupdf     # pymupdf | docling

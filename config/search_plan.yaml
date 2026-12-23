@@ -1,0 +1,34 @@
+# Plano de busca registrado em arquivo (reprodutível). Cada busca é contada e
+# registrada em data/search_log.csv com data e número de resultados.
+version: 1
+
+filters:
+  open_access_only: true
+  from_year: 2010
+  max_results_per_search: 500
+
+# DOIs-semente para o snowballing (referências e citações).
+# Se existir, o arquivo de validados também serve de semente (coluna "doi").
+seeds:
+  gold_file: data/gold/miPEPs_validados.xlsx
+  extra_dois: []
+
+searches:
+  - id: mipep-plantas
+    source: europepmc
+    query: '("miRNA-encoded peptide" OR "microRNA-encoded peptide" OR miPEP OR miPEPs) AND (plant OR plants OR Arabidopsis OR rice OR maize OR soybean OR grapevine)'
+  - id: sorf-plantas
+    source: europepmc
+    query: '("small open reading frame" OR sORF OR smORF OR "micropeptide" OR "microprotein") AND (plant OR plants OR Arabidopsis OR "Oryza sativa" OR "Zea mays")'
+  - id: lncrna-peptideo-plantas
+    source: europepmc
+    query: '("lncRNA-encoded peptide" OR "peptide encoded by lncRNA" OR "lncPEP" OR "circRNA-encoded peptide") AND (plant OR plants)'
+  - id: riboseq-plantas
+    source: europepmc
+    query: '("Ribo-seq" OR "ribosome profiling") AND ("non-canonical ORF" OR "small ORF" OR uORF OR "noncoding RNA") AND (plant OR Arabidopsis OR maize OR rice)'
+  - id: sorf-fungos
+    source: europepmc
+    query: '("small open reading frame" OR smORF OR sORF OR micropeptide OR "ncRNA-encoded peptide") AND (fungus OR fungi OR fungal OR yeast OR "Magnaporthe" OR "Fusarium" OR "Botrytis" OR "Puccinia")'
+  - id: ncorf-openalex
+    source: openalex
+    query: 'non-canonical ORF micropeptide plant fungus'

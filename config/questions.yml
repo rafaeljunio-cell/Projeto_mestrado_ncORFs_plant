@@ -1,0 +1,196 @@
+# Esquema de campos do pipeline (uma pergunta por campo, como decidido no projeto).
+# Os textos das instruções ficam em inglês porque os artigos e os modelos
+# funcionam melhor assim. Os rótulos (label) são para as planilhas.
+#
+# Tipos: string | integer | boolean | enum | list_enum | list_string
+# escopo "paper": perguntado uma vez por artigo
+# escopo "peptide": perguntado uma vez por peptídeo/ncORF encontrado
+#
+# Metadados bibliográficos (DOI, título, ano, periódico) NÃO são perguntados ao
+# modelo: vêm das APIs (Europe PMC/OpenAlex), porque modelos inventam referências.
+
+schema_version: "0.1.0"
+
+general_rules: |
+  You extract structured data from a scientific paper about non-canonical ORFs
+  (ncORFs): miPEPs, sORFs/smORFs, lncRNA- or circRNA-encoded peptides, uORFs.
+  The focus is plants and fungi.
+  Rules:
+  1. Use ONLY the excerpts provided. Never use outside knowledge.
+  2. If the excerpts do not state the answer, return value null. Do not guess.
+  3. Ignore results that the paper only cites as previous work by other groups.
+     Extract only what THIS paper reports (its own data, tables, figures).
+  4. In "evidence", copy up to 3 short passages VERBATIM from the excerpts
+     (at most 300 characters each). Do not paraphrase the evidence.
+  5. confidence: high (stated explicitly), medium (stated indirectly), low (unclear).
+
+paper_fields:
+  - id: kingdom
+    label: Reino
+    type: enum
+    values: [plant, fungus, other]
+    keywords: [plant, plants, fungus, fungi, fungal, yeast, species, organism]
+    instruction: >
+      Is the main organism studied a plant, a fungus, or something else
+      (animal, bacteria, virus, mixed)? Choose "other" if it is not mainly
+      a plant or a fungus.
+
+  - id: organism_species
+    label: Espécie
+    type: string
+    keywords: [species, cultivar, ecotype, accession, strain, genotype, Arabidopsis, Oryza, Zea, Glycine, Vitis]
+    instruction: >
+      Scientific name (Genus species) of the main organism. If several species
+      are studied, list them separated by semicolons. Include the cultivar or
+      ecotype in parentheses only if stated.
+
+  - id: study_design
+    label: Desenho do estudo
+    type: enum
+    values: [computational_prediction_only, experimental_validation, mixed, review_or_commentary]
+    keywords: [predicted, prediction, validated, validation, assay, experiment, review, we show, we identified]
+    instruction: >
+      computational_prediction_only: peptides are only predicted in silico.
+      experimental_validation: the paper tests at least one peptide experimentally.
+      mixed: large-scale prediction plus experimental tests of some candidates.
+      review_or_commentary: no new data.
+
+  - id: evidence_types
+    label: Tipos de evidência
+    type: list_enum
+    values:
+      - computational_prediction
+      - ribo_seq
+      - mass_spectrometry
+      - immunoblot_or_antibody
+      - reporter_or_fusion_protein
+      - exogenous_peptide_treatment
+      - overexpression
+      - knockout_or_mutant
+      - other
+    keywords: [Ribo-seq, ribosome profiling, mass spectrometry, LC-MS, western, antibody, GFP, GUS, luciferase, synthetic peptide, overexpression, mutant, CRISPR]
+    instruction: >
+      List every kind of evidence THIS paper reports for the ncORF/peptides.
+      Return an empty list if none is reported.
+
+  - id: data_accessions
+    label: Acessos a dados públicos
+    type: list_string
+    keywords: [accession, SRA, GEO, PRIDE, PXD, BioProject, GenBank, Zenodo, Figshare, deposited, available]
+    instruction: >
+      Public data accession numbers or repository links reported by the paper
+      (for example SRR..., PRJNA..., GSE..., PXD..., Zenodo or Figshare DOIs).
+      Return an empty list if none.
+
+peptide_enumeration:
+  id: peptide_list
+  keywords: [miPEP, peptide, sORF, smORF, ncORF, micropeptide, ORF, encoded, table, supplementary]
+  instruction: >
+    List every distinct non-canonical ORF or encoded peptide that THIS paper
+    identifies, predicts, tests or characterizes (for example miPEP171b,
+    miPEP858a, a sORF ID, a lncRNA-encoded peptide name). Use the exact names
+    used in the paper. Do not include peptides that are only mentioned as
+    previous work. If the paper lists hundreds of candidates in a table,
+    list only the first 20 and set truncated to true.
+
+peptide_fields:
+  - id: ncorf_class
+    label: Classe do ncORF
+    type: enum
+    values: [miPEP, lncRNA_encoded, circRNA_encoded, uORF, other_sORF, unknown]
+    keywords: [miPEP, pri-miRNA, lncRNA, circRNA, uORF, upstream ORF, sORF, smORF]
+    instruction: >
+      Class of the ORF {peptide}: miPEP (ORF in a primary miRNA transcript),
+      lncRNA_encoded, circRNA_encoded, uORF (upstream ORF of an mRNA),
+      other_sORF, or unknown.
+
+  - id: host_transcript
+    label: Transcrito hospedeiro
+    type: string
+    keywords: [pri-miRNA, MIR, miR, lncRNA, transcript, gene ID, locus, AT, LOC]
+    instruction: >
+      Name or ID of the transcript that contains the ORF of {peptide}
+      (for example MIR171b, pri-miR858a, a lncRNA name or gene/locus ID).
+
+  - id: peptide_sequence_aa
+    label: Sequência (aa)
+    type: string
+    rule: table_sequence      # tenta primeiro as tabelas de suplemento
+    keywords: [sequence, amino acid, aa, peptide sequence, synthetic peptide, MLL, table]
+    instruction: >
+      Amino acid sequence of {peptide} in one-letter code, exactly as written
+      in this paper (text, table or supplement). Return only letters, no spaces.
+      Return null if the sequence is not given.
+
+  - id: peptide_length_aa
+    label: Tamanho (aa)
+    type: integer
+    keywords: [aa, amino acids, length, residues, long]
+    instruction: >
+      Length in amino acids of {peptide}, only if the paper states it.
+
+  - id: start_codon
+    label: Códon de início
+    type: string
+    keywords: [AUG, ATG, start codon, non-AUG, CUG, initiation]
+    instruction: >
+      Start codon of the ORF of {peptide} (for example AUG, CUG), if stated.
+
+  - id: genomic_location
+    label: Localização genômica
+    type: string
+    keywords: [chromosome, coordinates, position, bp, genome, assembly, TAIR10, locus]
+    instruction: >
+      Genomic coordinates, chromosome or transcript position of the ORF of
+      {peptide}, with the genome assembly version if stated.
+
+  - id: tissue_or_condition
+    label: Tecido ou condição
+    type: string
+    keywords: [tissue, root, leaf, seedling, stress, infection, treatment, condition, stage]
+    instruction: >
+      Tissue, developmental stage or condition (stress, infection, treatment)
+      in which {peptide} was detected or tested.
+
+  - id: experimental_evidence
+    label: Evidência experimental do peptídeo
+    type: list_enum
+    values:
+      - computational_prediction
+      - ribo_seq
+      - mass_spectrometry
+      - immunoblot_or_antibody
+      - reporter_or_fusion_protein
+      - exogenous_peptide_treatment
+      - overexpression
+      - knockout_or_mutant
+      - other
+    keywords: [Ribo-seq, mass spectrometry, western, GFP, GUS, synthetic peptide, overexpression, mutant]
+    instruction: >
+      Evidence this paper reports specifically for {peptide}. Empty list if
+      only predicted.
+
+  - id: functional_effect
+    label: Efeito funcional
+    type: string
+    keywords: [effect, increased, decreased, phenotype, regulates, expression, root, growth, tolerance, resistance]
+    instruction: >
+      One short sentence with the functional effect of {peptide} reported by
+      this paper (for example "increases pri-miR171b transcript level and
+      reduces root growth"). Null if no function was tested.
+
+  - id: validated_experimentally
+    label: Validado experimentalmente
+    type: boolean
+    keywords: [validated, confirmed, demonstrated, shown, tested, assay]
+    instruction: >
+      True only if THIS paper provides experimental evidence for the peptide
+      or its function (not only prediction).
+
+  - id: source_location
+    label: Onde está no artigo
+    type: string
+    keywords: [Table, Figure, Fig., Supplementary, Supplemental, Data S]
+    instruction: >
+      Table, figure or supplementary file where {peptide} is described
+      (for example "Table S2", "Figure 3").
